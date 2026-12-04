@@ -16,6 +16,7 @@ sys.modules["stashapi"] = MagicMock()
 sys.modules["stashapi.log"] = MagicMock()
 
 import scene as scene_module
+import utils.nfo as nfo_module
 from utils.nfo import build_nfo_xml
 
 IMG = "http://stash:9999/performer/7/image?t=123"
@@ -43,6 +44,14 @@ def actors(xml):
     return ET.fromstring(xml.encode("utf-8")).findall("actor")
 
 
+def genres(xml):
+    return [g.text for g in ET.fromstring(xml.encode("utf-8")).findall("genre")]
+
+
+def tags(xml):
+    return [t.text for t in ET.fromstring(xml.encode("utf-8")).findall("tag")]
+
+
 def settings(server="plex", **kw):
     s = {"media_server": server, "enable_actor_images": True, "dry_run": False}
     s.update(kw)
@@ -50,6 +59,12 @@ def settings(server="plex", **kw):
 
 
 class TestPlexNfo(unittest.TestCase):
+    def setUp(self):
+        # IMG's host stands for a Stash at a public address
+        p = patch.object(nfo_module, "_host_is_public", return_value=True)
+        p.start()
+        self.addCleanup(p.stop)
+
     def test_actor_blocks_have_name_role_order(self):
         xml = build_nfo_xml(make_scene(), settings(), "/x/video.mp4", api_key="")
         a = actors(xml)
@@ -92,6 +107,106 @@ class TestPlexNfo(unittest.TestCase):
                 default = build_nfo_xml(make_scene(), s, "/x/video.mp4")
                 self.assertEqual(with_key, default)
                 self.assertNotIn(IMG, with_key)
+
+
+class TestPlexActorThumbHost(unittest.TestCase):
+    """PMS refuses to fetch a caller-supplied image URL on a private address."""
+
+    def setUp(self):
+        nfo_module._warned.clear()
+        nfo_module._PUBLIC_HOSTS.clear()
+
+    def build(self, image_path):
+        sc = make_scene()
+        sc["performers"][0]["image_path"] = image_path
+        with patch.object(nfo_module.log, "warning") as warn:
+            xml = build_nfo_xml(sc, settings(), "/x/video.mp4", api_key="")
+        return actors(xml)[0].find("thumb"), [c.args[0] for c in warn.call_args_list]
+
+    def test_lan_stash_thumb_omitted_with_one_warning(self):
+        thumb, warnings = self.build("http://10.20.30.40:9999/performer/7/image?t=1")
+        self.assertIsNone(thumb)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("10.20.30.40", warnings[0])
+        _, again = self.build("http://10.20.30.40:9999/performer/7/image?t=1")
+        self.assertEqual(again, [])
+
+    def test_public_stash_thumb_kept(self):
+        url = "http://11.0.0.1:9999/performer/7/image?t=1"
+        thumb, warnings = self.build(url)
+        self.assertEqual(thumb.text, url)
+        self.assertEqual(warnings, [])
+
+    def test_ip_literals(self):
+        for host in ("10.20.30.40", "192.168.1.2", "172.16.0.9", "127.0.0.1", "169.254.1.1",
+                     "100.64.0.1", "::1", "fe80::1", "fd00::1", "0.0.0.0"):
+            self.assertFalse(nfo_module._host_is_public(host), host)
+        for host in ("11.0.0.1", "2a00:1::1"):
+            self.assertTrue(nfo_module._host_is_public(host), host)
+        self.assertFalse(nfo_module._host_is_public(""))
+        self.assertFalse(nfo_module._host_is_public(None))
+
+    def resolve(self, host, addresses):
+        infos = [(0, 0, 0, "", (a, 0)) for a in addresses]
+        with patch.object(nfo_module.socket, "getaddrinfo", return_value=infos) as gai:
+            result = nfo_module._host_is_public(host)
+        return result, gai
+
+    def test_hostname_resolving_private_is_not_public(self):
+        self.assertFalse(self.resolve("stash.lan", ["192.168.1.20"])[0])
+
+    def test_hostname_resolving_public_is_public(self):
+        self.assertTrue(self.resolve("stash.example", ["11.0.0.1"])[0])
+
+    def test_hostname_with_any_private_address_is_not_public(self):
+        self.assertFalse(self.resolve("mixed.example", ["11.0.0.1", "10.20.30.40"])[0])
+
+    def test_unresolvable_hostname_is_not_public(self):
+        with patch.object(nfo_module.socket, "getaddrinfo", side_effect=OSError("no such host")):
+            self.assertFalse(nfo_module._host_is_public("nowhere.invalid"))
+
+    def test_hostname_resolved_once(self):
+        self.resolve("cached.example", ["11.0.0.1"])
+        result, gai = self.resolve("cached.example", ["10.20.30.40"])
+        self.assertTrue(result)
+        gai.assert_not_called()
+
+
+class TestPlexTagsAsGenres(unittest.TestCase):
+    """Plex's NFO agent ignores <tag>; <genre> is its only tag-like field."""
+
+    def scene(self, *names):
+        sc = make_scene()
+        sc["tags"] = [{"name": n} for n in names]
+        return sc
+
+    def test_plex_writes_tags_as_genres_after_adult(self):
+        xml = build_nfo_xml(self.scene("Blonde", "Outdoor"), settings(), "/x/video.mp4", api_key="")
+        self.assertEqual(genres(xml), ["Adult", "Blonde", "Outdoor"])
+        self.assertEqual(tags(xml), ["Blonde", "Outdoor"])
+
+    def test_duplicate_genres_dropped_case_insensitively(self):
+        xml = build_nfo_xml(self.scene("adult", "Blonde", "blonde"), settings(), "/x/v.mp4", api_key="")
+        self.assertEqual(genres(xml), ["Adult", "Blonde"])
+
+    def test_genres_escaped(self):
+        xml = build_nfo_xml(self.scene("A & B <x>"), settings(), "/x/v.mp4", api_key="")
+        self.assertEqual(genres(xml), ["Adult", "A & B <x>"])
+
+    def test_excluding_tag_keeps_only_adult(self):
+        xml = build_nfo_xml(self.scene("Blonde"), settings(nfo_exclude_fields=["tag"]), "/x/v.mp4", api_key="")
+        self.assertEqual(genres(xml), ["Adult"])
+        self.assertEqual(tags(xml), [])
+
+    def test_excluding_genre_writes_no_genres(self):
+        xml = build_nfo_xml(self.scene("Blonde"), settings(nfo_exclude_fields=["genre"]), "/x/v.mp4", api_key="")
+        self.assertEqual(genres(xml), [])
+        self.assertEqual(tags(xml), ["Blonde"])
+
+    def test_other_servers_keep_tags_out_of_genres(self):
+        for server in ("jellyfin", "emby"):
+            xml = build_nfo_xml(self.scene("Blonde"), settings(server), "/x/v.mp4")
+            self.assertEqual(genres(xml), ["Adult"], server)
 
 
 class TestPlexArtwork(unittest.TestCase):

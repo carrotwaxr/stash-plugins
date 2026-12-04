@@ -299,21 +299,22 @@ performer's image.
 
 ### Plex
 
-Plex Media Server 1.43.1 and later reads Kodi-style NFO files with its built-in local NFO support, so set **Media Server Type** to `plex` and no third-party agent is needed.
-
-> **Not yet checked against a live Plex.** Plex's support pages weren't reachable while this was written, so Plex mode follows the documented format but hasn't been tested on a running Plex Media Server. Please report anything that doesn't import.
+Plex Media Server 1.43.1 and later reads Kodi-style NFO files with its built-in **Plex NFO Movie** agent, so set **Media Server Type** to `plex` and no third-party agent is needed. Checked on Plex Media Server 1.43.6.
 
 Library setup:
 
-1. Create (or edit) a **Movies** library and, under **Advanced**, choose **Plex NFO Movie** as the metadata agent. The Plex NFO provider must be enabled for that library; enable **Use local assets** so the poster and fanart files are read.
-2. Run mcMetadata on your scenes. Each scene gets `<video>.nfo`, `<video>-poster.jpg` and, in Plex mode only, `<video>-fanart.jpg` (the scene screenshot) next to the video.
+1. Create (or edit) a **Movies** library and, under **Advanced**, choose **Plex NFO Movie** as the agent. The agent is only offered once the server is signed in to a Plex account; if it isn't in the list, restart Plex Media Server and reload the page.
+2. Run mcMetadata on your scenes. Each scene gets `<video>.nfo`, `<video>-poster.jpg` and, in Plex mode only, `<video>-fanart.jpg` (the scene screenshot) next to the video. Several videos can share one folder; a folder per video works too.
 3. Scan the library (or **Refresh Metadata**) in Plex.
+
+What Plex imports from the NFO: title, sort title, original title, year and release date, plot, studio, director, genres, actor names and the poster and fanart files. It does not import ratings, `<tag>` entries or collections.
 
 Plex mode notes:
 
+- **Tags**: Plex ignores `<tag>`, so in Plex mode each Stash tag is also written as a `<genre>`, after `Adult`. Add `tag` to **NFO Exclude Fields** to keep tags out of the genres (`genre` drops all genres).
 - **Fanart**: the backdrop is written as `<video>-fanart.jpg`. Set **Backdrop File Name** to use another name instead. Only one backdrop file is written.
 - **Actors**: `<actor>` entries (name, role, order) are written for every scene.
-- **Performer images**: Plex does not read local People folders, and it loads an actor `<thumb>` only from a URL, without credentials. In Plex mode the NFO therefore uses the Stash performer image URL (`/performer/<id>/image`) as the actor thumb, and only when "Enable Actor Images" is on and your Stash has no API key configured. If Stash requires authentication, the thumb is omitted (no API key is ever written to an NFO) and Plex shows the actors without pictures.
+- **Performer images**: Plex does not read local People folders or local image paths. It loads an actor `<thumb>` only from an http(s) URL on a public address, without credentials, and refuses private, loopback and link-local addresses. A Stash on your home network is therefore never reachable for actor images, and Plex shows the actors without pictures. mcMetadata writes the Stash performer image URL (`/performer/<id>/image`) as the thumb only when **Enable Actor Images** is on, Stash has no API key, and the Stash address in the image URLs resolves to public addresses only. Otherwise it leaves the thumb out and logs one warning per run; turn off **Enable Actor Images** to stop it. No API key is ever written to an NFO.
 - **Legacy agent**: on older Plex versions, the third-party [XBMCnfoMoviesImporter](https://github.com/gboudreau/XBMCnfoMoviesImporter.bundle) agent can import the same NFO files.
 
 ## Logging
@@ -364,6 +365,9 @@ STASH_PLUGINS_INTEGRATION=1 STASH_URL=http://localhost:9999 STASH_API_KEY=... py
 `tests/manual_run.py` runs the plugin against one scene by hand; see its docstring.
 
 ## Changelog
+
+### v1.7.0
+- **Plex mode, checked on Plex Media Server 1.43.6**: Stash tags are also written as `<genre>` entries, because Plex's NFO agent ignores `<tag>`. Actor thumb URLs are left out (with one warning) when Stash's address isn't public, since Plex refuses to load images from private addresses. The Plex setup notes now say the NFO agent needs a signed-in server and list what Plex imports.
 
 ### v1.6.2
 - **Faster bulk updates**: an update that changes only fields mcMetadata never reads (groups, galleries, custom fields, play history) now skips the scene before loading anything. Stash runs the hook on every scene before the update returns, so adding 2,866 scenes to a group used to take about 17 minutes.

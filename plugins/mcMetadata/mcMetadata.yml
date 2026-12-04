@@ -1,7 +1,7 @@
 name: mcMetadata
 description: Generates NFO metadata files for Jellyfin/Emby/Plex, organizes/renames video files using customizable templates, and exports performer images to media server folders.
 url: https://github.com/carrotwaxr/stash-plugins/tree/main/plugins/mcMetadata
-version: 1.6.2
+version: 1.7.0
 exec:
   - python
   - "{pluginDir}/mcMetadata.py"
@@ -107,7 +107,7 @@ settings:
     type: BOOLEAN
   mediaServer:
     displayName: Media Server Type
-    description: "Target media server: jellyfin, emby, or plex. Default is 'jellyfin'. Plex needs Plex Media Server 1.43.1+ (Plex NFO Movie agent); it also writes a fanart file and uses Stash performer image URLs as actor thumbs only when Stash has no API key."
+    description: "Target media server: jellyfin, emby, or plex. Default is 'jellyfin'. Plex needs Plex Media Server 1.43.1+ (Plex NFO Movie agent); it also writes a fanart file, writes Stash tags as genres, and uses Stash performer image URLs as actor thumbs only when Stash has no API key and a public address."
     type: STRING
   actorMetadataPath:
     displayName: Actor Metadata Path
