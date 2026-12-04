@@ -84,6 +84,11 @@ Changes to each plugin, newest first. Stash shows the installed and available ve
 
 ## mcMetadata
 
+### 1.7.0
+- Plex mode is now checked against a live Plex Media Server (1.43.6). Plex's NFO agent ignores `<tag>`, so in Plex mode each Stash tag is also written as a `<genre>`. Add `tag` to **NFO Exclude Fields** to keep them out.
+- Plex refuses to load actor images from private addresses, so Plex mode leaves the actor thumb out, with one warning per run, unless the Stash address in the performer image URLs is public.
+- The Plex setup notes say the **Plex NFO Movie** agent only appears on a signed-in server (restart Plex if it's missing) and list what Plex imports. Plex does not import ratings, `<tag>` or collections.
+
 ### 1.6.2
 - The scene update hook skips an update that changes only fields mcMetadata never reads, such as groups, galleries, custom fields and play history. It exits before loading anything. Stash runs the hook on every scene before the update returns, so adding 2,866 scenes to a group used to take about 17 minutes. Stash versions that don't report the changed fields process every update as before.
 

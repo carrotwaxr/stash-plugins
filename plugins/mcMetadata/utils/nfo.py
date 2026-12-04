@@ -1,5 +1,7 @@
+import ipaddress
 import os
 import re
+import socket
 from urllib.parse import urlparse
 from xml.sax.saxutils import escape
 
@@ -182,16 +184,52 @@ def _endpoint_type(endpoint):
     return host
 
 
+_PUBLIC_HOSTS = {}
+
+
+def _host_is_public(host):
+    """True when every address `host` resolves to is globally routable.
+
+    Plex Media Server refuses to fetch a caller-supplied image URL that points at a
+    private, loopback or link-local address, or at anything but http(s). Resolved
+    once per host and run.
+    """
+    if not host:
+        return False
+    if host not in _PUBLIC_HOSTS:
+        try:
+            addresses = [ipaddress.ip_address(host)]
+        except ValueError:
+            try:
+                infos = socket.getaddrinfo(host, None)
+                addresses = [ipaddress.ip_address(str(info[4][0]).split("%")[0]) for info in infos]
+            except (OSError, UnicodeError, ValueError):
+                addresses = []
+        _PUBLIC_HOSTS[host] = bool(addresses) and all(a.is_global for a in addresses)
+    return _PUBLIC_HOSTS[host]
+
+
 def _plex_actor_thumb_url(performer, settings, api_key):
     """Stash performer image URL for a Plex actor <thumb>, or None.
 
-    Plex's NFO provider only loads actor images from URLs, and never with
-    credentials, so the URL (with no API key) is only usable when Stash has no
-    API key configured.
+    Plex loads actor images only from http(s) URLs on public addresses, and never
+    with credentials, so the URL (with no API key) is only usable when Stash has no
+    API key and is reachable at a public address.
     """
     if not settings.get("enable_actor_images", False) or api_key:
         return None
-    return performer.get("image_path") or None
+    url = performer.get("image_path") or None
+    if not url:
+        return None
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not _host_is_public(parsed.hostname):
+        _warn_once(
+            f"Plex mode: leaving out actor images. Plex only loads them from public "
+            f"addresses, and Stash's performer image URLs point at {parsed.hostname or url}. "
+            f"Turn off Enable Actor Images to stop this warning."
+        )
+        return None
+    return url
 
 
 def build_nfo_xml(scene, settings=None, video_path=None, api_key=None):
@@ -303,7 +341,16 @@ def build_nfo_xml(scene, settings=None, video_path=None, api_key=None):
     </actor>""")
 
     if "genre" not in exclude:
-        lines.append("    <genre>Adult</genre>")
+        genres = ["Adult"]
+        # Plex's NFO agent ignores <tag>; genres are the only tag-like field it imports
+        if _is_plex(settings) and "tag" not in exclude:
+            genres += [t["name"] for t in scene["tags"]]
+        seen = set()
+        for genre in genres:
+            key = xml_safe(genre).strip().casefold()
+            if key and key not in seen:
+                seen.add(key)
+                lines.append(f"    <genre>{escape_xml(genre).strip()}</genre>")
 
     if "tag" not in exclude:
         for t in scene["tags"]:
