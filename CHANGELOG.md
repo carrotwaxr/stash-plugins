@@ -46,6 +46,9 @@ Changes to each plugin, newest first. Stash shows the installed and available ve
 
 ## Performer Image Search
 
+### 1.6.0
+- New **Set as Performer Image…**: use any image already in Stash as a performer's image. Select one image in any image list (the Images page, or a gallery, performer, studio or tag's Images tab) and choose it from the **…** menu, or use the button on the image's own page. A dialog compares the current and new image before anything is replaced. The list menu needs Stash 0.31 or newer.
+
 ### 1.5.1
 - The **Search Images** button shows with themes that redraw the performer header, such as Sticky. It sits next to the name icons instead of inside them, and moves into the theme's visible panel when the name row is hidden.
 - Moving from one performer to another replaces the button, so it always searches the performer on screen.

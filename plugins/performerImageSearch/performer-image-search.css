@@ -416,3 +416,44 @@ div.pis-header-actions .pis-search-button {
     width: 100%;
   }
 }
+
+/* Set as Performer Image dialog (performer-image-library.js) */
+.pis-compare {
+  display: flex;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.pis-compare-item {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+}
+
+.pis-compare-item img,
+.pis-compare-empty {
+  width: 100%;
+  height: 40vh;
+  object-fit: contain;
+}
+
+.pis-compare-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed currentColor;
+  opacity: 0.5;
+}
+
+.pis-tagged {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.pis-image-page-action {
+  margin: 1rem 0;
+}

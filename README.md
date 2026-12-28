@@ -59,6 +59,7 @@ Search multiple image sources from a performer's page and set an image with one 
 - Preview images, with keyboard navigation, before setting one
 - Filter by aspect ratio (portrait, landscape, square)
 - Customizable search suffix
+- Set any image already in Stash as a performer image, from image lists or the image page
 
 [Documentation](plugins/performerImageSearch/README.md)
 

@@ -23,6 +23,19 @@ If the full-size image fails to load, the preview shows the thumbnail with a not
 
 Only images hosted by the source that found them can be set as a performer image. DuckDuckGo results must be on a public host.
 
+## Use an image from your library
+
+1. Select one image in any image list: the Images page, or the Images tab of a gallery, performer, studio or tag.
+2. Open the **…** menu and choose **Set as Performer Image…**. The image's own page has a button for it too.
+3. Check the performer. On a performer's page it starts as that performer, elsewhere as the only performer tagged on the image. Tagged performers are suggested above the search box, but you can pick any performer, and the image does not need to be tagged at all.
+4. Compare the current and new image, then click **Set Image**.
+
+This replaces the performer's current image, and Stash does not keep the old one.
+
+The original file is stored as it is, not resized. Performer cards load that file, so a very large image makes performer lists slower. The dialog shows the file's size.
+
+Video clips cannot be used. The list menu needs Stash 0.31 or newer.
+
 ## Sources
 
 | Source | Good for | Covers |
@@ -108,6 +121,9 @@ Some sources sit behind Cloudflare. Babepedia does, for one. They may block requ
 - **Confirm is disabled.** Neither the full image nor its thumbnail loaded. Pick another image.
 
 ## Changelog
+
+### 1.6.0
+- New **Set as Performer Image…**: use any image already in Stash as a performer's image. Select one image in any image list (the Images page, or a gallery, performer, studio or tag's Images tab) and choose it from the **…** menu, or use the button on the image's own page. A dialog compares the current and new image before anything is replaced. The list menu needs Stash 0.31 or newer.
 
 ### 1.5.1
 - The **Search Images** button shows with themes that redraw the performer header, such as Sticky. It sits next to the name icons instead of inside them, and moves into the theme's visible panel when the name row is hidden.

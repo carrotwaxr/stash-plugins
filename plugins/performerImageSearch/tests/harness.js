@@ -33,13 +33,17 @@
  * DOM: getElementById/querySelector find nothing by default; a test can
  * register elements with `document.elements[id] = el` (getElementById) or
  * replace document.querySelector.
+ * files: plugin files to run, in order (default: just performer-image-search.js).
+ * imageResponse: what a GET (no body) answers: { ok, status, type, bytes }.
+ * pluginApi: merged over the PluginApi stub (e.g. { React, patch }).
  * console.warn/error calls are recorded in logs.warn / logs.error.
  */
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
-const SRC_PATH = path.join(__dirname, "..", "performer-image-search.js");
+const PLUGIN_DIR = path.join(__dirname, "..");
+const MAIN_FILE = "performer-image-search.js";
 
 function createElement(tagName, created) {
   const classes = new Set();
@@ -82,7 +86,8 @@ function createElement(tagName, created) {
 
 const isCapture = (opts) => opts === true || !!(opts && typeof opts === "object" && opts.capture);
 
-function loadPlugin({ fetchResponses = {}, pathname = "/", base = "/" } = {}) {
+function loadPlugin({ fetchResponses = {}, pathname = "/", base = "/", files = [MAIN_FILE],
+  pluginApi = {}, imageResponse = null } = {}) {
   // ---- fetch stub ----
   const fetchCalls = [];
   // Resolves json (which may itself be a promise, e.g. one that never settles)
@@ -113,6 +118,10 @@ function loadPlugin({ fetchResponses = {}, pathname = "/", base = "/" } = {}) {
     const variables = (body && body.variables) || null;
     const source = variables && variables.args ? variables.args.source : undefined;
     fetchCalls.push({ url: String(url), op, variables, body, opts, source });
+    if (!body && imageResponse) {
+      const { ok = true, status = 200, type = "image/jpeg", bytes = "x" } = imageResponse;
+      return Promise.resolve({ ok, status, blob: () => Promise.resolve(new Blob([bytes], { type })) });
+    }
     const handler = op !== null ? fetchResponses[op] : undefined;
     if (handler === undefined) return respond({ data: {} }, opts.signal);
     return respond(typeof handler === "function" ? handler(body) : handler, opts.signal);
@@ -199,7 +208,18 @@ function loadPlugin({ fetchResponses = {}, pathname = "/", base = "/" } = {}) {
     Event: {
       addEventListener: (type, fn) => { pluginEvents.push({ type, fn }); },
     },
+    ...pluginApi,
   };
+  // Enough of FileReader for readAsDataURL
+  class FileReader {
+    readAsDataURL(blob) {
+      blob.arrayBuffer().then((buf) => {
+        const type = blob.type || "application/octet-stream";
+        this.result = `data:${type};base64,${Buffer.from(buf).toString("base64")}`;
+        this.onload();
+      }, (e) => { this.error = e; this.onerror(); });
+    }
+  }
 
   const logs = { warn: [], error: [] };
   const consoleStub = {
@@ -215,11 +235,15 @@ function loadPlugin({ fetchResponses = {}, pathname = "/", base = "/" } = {}) {
     clearTimeout: clearTimeoutStub,
     console: consoleStub,
     URL,
+    FileReader,
     AbortController,
     alert() {},
   });
 
-  vm.runInContext(fs.readFileSync(SRC_PATH, "utf8"), context, { filename: SRC_PATH });
+  for (const file of files) {
+    const src = path.join(PLUGIN_DIR, file);
+    vm.runInContext(fs.readFileSync(src, "utf8"), context, { filename: src });
+  }
 
   const hook = window.__PERFORMER_IMAGE_SEARCH_TEST__;
 
@@ -229,6 +253,7 @@ function loadPlugin({ fetchResponses = {}, pathname = "/", base = "/" } = {}) {
 
   return {
     exports: hook.exports || {},
+    library: hook.library || {},
     getState: hook.getState,
     setState: hook.setState,
     window,
