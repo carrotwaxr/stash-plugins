@@ -77,9 +77,13 @@
    * Get the GraphQL endpoint URL
    */
   function getGraphQLUrl() {
+    return `${getBasePath()}graphql`;
+  }
+
+  /** The path Stash is served under, ending in "/". */
+  function getBasePath() {
     const baseEl = document.querySelector("base");
-    const baseURL = baseEl ? baseEl.getAttribute("href") : "/";
-    return `${baseURL}graphql`;
+    return baseEl ? baseEl.getAttribute("href") : "/";
   }
 
   /**
@@ -1103,6 +1107,9 @@
     }
     schedule();
   }
+
+  // Used by performer-image-library.js, which loads after this file
+  window.PerformerImageSearch = { graphqlRequest, getBasePath, performerIdFromPath };
 
   // Start the plugin
   init();

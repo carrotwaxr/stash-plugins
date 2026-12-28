@@ -1,12 +1,13 @@
 name: Performer Image Search
-description: Search multiple sources for performer images. Supports mainstream, JAV, male, and trans performers with configurable sources.
-version: 1.5.1
+description: Search multiple sources for performer images, or set any image in your library as one. Supports mainstream, JAV, male, and trans performers with configurable sources.
+version: 1.6.0
 url: https://github.com/carrotwaxr/stash-plugins
 
-# UI plugin - injects button and modal on performer pages
+# UI plugin - button and modal on performer pages, plus "Set as Performer Image" on image lists and pages
 ui:
   javascript:
     - performer-image-search.js
+    - performer-image-library.js
   css:
     - performer-image-search.css
 
