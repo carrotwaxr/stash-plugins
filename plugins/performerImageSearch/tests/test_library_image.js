@@ -104,11 +104,21 @@ test("elsewhere the only tagged performer is preselected; several or none are le
   assert.strictEqual((await run([])).selected, null);
 });
 
-test("a missing image and a video clip are refused with a reason", async () => {
+test("a missing image is refused with a reason", async () => {
   const gone = load({ fetchResponses: answer(null) });
   await assert.rejects(gone.p.library.loadTarget("42", null), /not found/i);
-  const clip = load({ fetchResponses: answer({ id: "42", visual_files: [{ __typename: "VideoFile" }], performers: [] }) });
-  await assert.rejects(clip.p.library.loadTarget("42", null), /video/i);
+});
+
+test("a GIF, which Stash stores as a VideoFile, is allowed", async () => {
+  const gif = { __typename: "VideoFile", width: 10, height: 20, size: 1024 };
+  const { p } = load({
+    fetchResponses: answer({ id: "42", visual_files: [gif], performers: [] }),
+    imageResponse: { type: "image/gif", bytes: "abc" },
+  });
+  const target = await p.library.loadTarget("42", null);
+  assert.strictEqual(p.library.describeFile(target.file), "10 × 20, 1 KB");
+  assert.match(p.fetchCalls[0].body.query, /on VideoFile \{ width height size \}/);
+  assert.match(await p.library.readImage("42"), /^data:image\/gif;/);
 });
 
 test("the file is read from this Stash, under its base path, as a data URL", async () => {

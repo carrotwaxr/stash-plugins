@@ -20,8 +20,8 @@
       findImage(id: $imageId) {
         id
         visual_files {
-          __typename
           ... on ImageFile { width height size }
+          ... on VideoFile { width height size }
         }
         performers { ...TargetPerformer }
       }
@@ -49,10 +49,9 @@
     });
     const image = data && data.findImage;
     if (!image) throw new Error("Image not found");
+    // Not judged by type: Stash stores GIFs as VideoFile, like real clips. The
+    // dialog's preview decides whether the file is usable.
     const file = (image.visual_files || [])[0];
-    if (file && file.__typename === "VideoFile") {
-      throw new Error("This is a video clip. Only still images can be a performer image.");
-    }
     const performers = image.performers || [];
     const selected = data.findPerformer || (performers.length === 1 ? performers[0] : null);
     return { file, performers, selected };
@@ -115,10 +114,10 @@
     const { React, patch } = PluginApi;
     const h = React.createElement;
 
-    function Picture({ label, src, note }) {
+    function Picture({ label, src, note, onLoad, onError }) {
       return h("figure", { className: "pis-compare-item" },
         h("figcaption", null, label),
-        src ? h("img", { key: src, src, alt: label }) : h("div", { className: "pis-compare-empty" }, "Choose a performer"),
+        src ? h("img", { key: src, src, alt: label, onLoad, onError }) : h("div", { className: "pis-compare-empty" }, "Choose a performer"),
         h("small", { className: "text-muted" }, note || "\u00a0"));
     }
 
@@ -134,6 +133,15 @@
       const [performer, setPerformer] = React.useState(null);
       const [error, setError] = React.useState(null);
       const [saving, setSaving] = React.useState(false);
+      // Only an image the browser can show may replace the old one, which is lost
+      const [previewLoaded, setPreviewLoaded] = React.useState(false);
+
+      // Stash's page hotkeys (favorite, edit, delete) stay off behind the dialog
+      React.useEffect(() => {
+        const { Mousetrap } = PluginApi.libraries;
+        Mousetrap.pause();
+        return () => Mousetrap.unpause();
+      }, []);
 
       React.useEffect(() => {
         let current = true;
@@ -185,7 +193,13 @@
           }),
           h("div", { className: "pis-compare" },
             h(Picture, { label: "Current", src: performer && performer.image_path }),
-            h(Picture, { label: "New", src: imageUrl(imageId), note: describeFile(target.file) })),
+            h(Picture, {
+              label: "New",
+              src: imageUrl(imageId),
+              note: describeFile(target.file),
+              onLoad: () => setPreviewLoaded(true),
+              onError: () => setError("Your browser can't show this file as an image. Video clips and some formats can't be used."),
+            })),
           h("p", { className: "text-muted mb-0" }, "This replaces the current image. Stash does not keep the old one."));
       }
 
@@ -197,7 +211,7 @@
           error && h("div", { className: "alert alert-danger mt-3 mb-0", role: "alert" }, error)),
         h(Modal.Footer, null,
           h(Button, { variant: "secondary", disabled: saving, onClick: close }, "Cancel"),
-          h(Button, { variant: "primary", disabled: saving || !target || !performer, onClick: save },
+          h(Button, { variant: "primary", disabled: saving || !previewLoaded || !performer, onClick: save },
             saving ? "Saving…" : "Set Image")));
     }
 

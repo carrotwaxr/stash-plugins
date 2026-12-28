@@ -34,7 +34,7 @@ This replaces the performer's current image, and Stash does not keep the old one
 
 The original file is stored as it is, not resized. Performer cards load that file, so a very large image makes performer lists slower. The dialog shows the file's size.
 
-Video clips cannot be used. The list menu needs Stash 0.31 or newer.
+GIFs work. Video clips, and formats your browser cannot show, cannot be used. The list menu needs Stash 0.31 or newer.
 
 ## Sources
 
