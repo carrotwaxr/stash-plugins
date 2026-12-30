@@ -1,0 +1,37 @@
+version: 2
+updates:
+  # Major versions are upgraded by hand, one at a time. This holds back version
+  # updates only; security updates still arrive for any version.
+  - package-ecosystem: pip
+    directories:
+      - /plugins/mcMetadata
+      - /plugins/tagManager
+      - /scripts/duplicate-performer-finder
+      - /scripts/scene-file-deduper
+    schedule:
+      interval: monthly
+    # The requirements are ranges: only a release outside one needs a PR
+    versioning-strategy: increase-if-necessary
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      python:
+        patterns: ["*"]
+      python-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      actions:
+        patterns: ["*"]
