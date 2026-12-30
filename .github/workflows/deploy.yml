@@ -27,14 +27,14 @@ jobs:
     needs: test
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # build_site.sh reads each plugin's version and date from git history
           fetch-depth: "0"
       - run: ./build_site.sh _site/stable
       # develop has always published the same build as stable; keep its URL working
       - run: cp -r _site/stable _site/develop
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
 
   deploy:
     environment:
@@ -45,4 +45,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
